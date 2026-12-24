@@ -38,6 +38,9 @@
     truck: { c: 'DDPP 17, food-trucks', t: 'DDPP de Charente-Maritime : fiche food-trucks', u: 'https://www.charente-maritime.gouv.fr/contenu/telechargement/67801/487188/file/Food-Trucks.pdf' },
     usage: { c: 'Usage professionnel, sans texte', t: 'Usage professionnel : aucun texte ne fixe ce repère', u: '' },
     spf: { c: 'Santé publique France, bilan 2024', t: 'Santé publique France : bilan 2024 des toxi-infections alimentaires collectives', u: 'https://www.santepubliquefrance.fr/sites/default/files/2026-10/bullnat_tiac_bilan_2024_20261015.pdf' },
+    cgaaer: { c: 'CGAAER, rapport 24030', t: 'CGAAER, rapport n° 24030 (juillet 2024) : la délégation des contrôles en remise directe', u: 'https://agriculture.gouv.fr/telecharger/146346' },
+    rhone: { c: 'DDPP du Rhône', t: 'DDPP du Rhône : note sur la restauration rapide', u: 'https://rhone.gouv.fr/content/download/41368/229664/file/Note%20Restauration%20rapide%20Juillet%202020.pdf' },
+    orig: { c: 'Service-public.fr, bar et restaurant', t: 'Service-public.fr : réglementation dans un bar ou un restaurant', u: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F22387?lang=fr' },
     an: { c: 'Assemblée nationale, question 13275', t: 'Assemblée nationale : réponse du ministère à la question n° 13275 sur les contrôles', u: 'https://questions.assemblee-nationale.fr/dyn/17/questions/QANR5L17QE13275.pdf' }
   };
 
@@ -189,7 +192,7 @@
       but: 'L’œuf cru est l’une des premières causes de salmonellose collective.',
       dangers: [['Microbes', 'Salmonella dans l’œuf ou sur la coquille', 'Œuf fêlé, préparation gardée trop longtemps ou tiède']],
       mesures: ['Casser les œufs un par un dans un petit bol, jeter les coquilles, se laver les mains.', 'Écarter les œufs fêlés ou sales. Ne jamais laver un œuf avant stockage.', 'Le plus sûr : passer à l’œuf pasteurisé en bouteille.', 'Prévenir les clients fragiles (femmes enceintes, enfants, personnes âgées).'],
-      limites: [{ q: 'Œufs', v: 'Catégorie A uniquement', s: 'O', src: 'vm' }, { q: 'Durée de vie de la préparation', v: 'Servir aussitôt, ou 24 heures au froid', s: 'R', src: 'sal' }], surv: ['Heure et date sur le bac', 'À chaque fabrication', 'Étiquette'], corr: ['Date dépassée ou bac sans étiquette : jeter.'] },
+      limites: [{ q: 'Durée de vie', v: 'Servir aussitôt, ou 24 heures au froid', s: 'R', src: 'sal' }, { q: 'Œufs', v: 'Catégorie A uniquement', s: 'O', src: 'vm' }], surv: ['Heure et date sur le bac', 'À chaque fabrication', 'Étiquette'], corr: ['Date dépassée ou bac sans étiquette : jeter.'] },
 
     { id: 'decoupe', nom: 'Découpe et préparation de la viande ou du poisson crus', court: 'Découpe', niv: 'BPH', quand: x => x.steps.has('decoupe') || x.zones.has('labo-viande') || x.zones.has('poissonnerie'),
       but: 'La découpe multiplie les surfaces exposées : il faut du froid et des couteaux propres.',
@@ -357,7 +360,7 @@
   ];
 
   D.FROIDS = [
-    { v: 'frigo', label: 'Réfrigérateur ou table réfrigérée' }, { v: 'chambre', label: 'Chambre froide positive' }, { v: 'vitrine', label: 'Vitrine réfrigérée' }, { v: 'congel', label: 'Congélateur ou chambre négative' }, { v: 'chaud', label: 'Bain-marie ou vitrine chaude' }
+    { v: 'frigo', label: 'Réfrigérateur' }, { v: 'chambre', label: 'Chambre froide' }, { v: 'vitrine', label: 'Vitrine froide' }, { v: 'congel', label: 'Congélateur' }, { v: 'chaud', label: 'Maintien au chaud' }
   ];
 
   /* ---------- métiers ---------- */
