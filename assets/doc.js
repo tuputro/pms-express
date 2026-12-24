@@ -10,7 +10,7 @@
   const cell = c => c && typeof c === 'object' ? Object.assign({}, c, { text: T(c.text) }) : T(c);
   class PDoc extends Doc {
     str(s, ...a) { return super.str(T(s), ...a); }
-    text(s, o) { return super.text(T(s), o); }
+    text(s, o = {}) { const h = this.measure(s, (o.width || this.W) - (o.indent || 0), { size: o.size || 10, lh: o.lh || 1.45, bold: o.bold }); if (h < 92 && !this.space(h - 2) && this.y > this.m.t + 1) this.addPage(); return super.text(T(s), o); }
     block(s, ...a) { return super.block(T(s), ...a); }
     measure(s, ...a) { return super.measure(T(s), ...a); }
     /* liste : un point n'est jamais coupé entre deux pages */
@@ -20,19 +20,34 @@
     h2(t, o) { this.ensure(112); return super.h2(T(t), o); }
     h3(t, o) { this.ensure(74); return super.h3(T(t), o); }
     /* garde un titre et son contenu ensemble quand ils tiennent sur une page */
-    bloc(f) { const h = this.haut(f); if (!this.space(h - 14) && h < this.bottom - this.m.t) this.addPage(); f(); return this; }
+    bloc(f, min = 1e4) { const h = this.haut(f), libre = this.bottom - this.y; if (h - 14 > libre && h < this.bottom - this.m.t + 14 && (libre < min || h < 200)) this.addPage(); f(); return this; }
     callout(a, b, o) { return super.callout(T(a), T(b), o); }
-    table(t) { return super.table(Object.assign({ headFill: INK, headColor: '#ffffff' }, t, { cols: t.cols.map(c => Object.assign({}, c, { label: T(c.label) })), rows: t.rows.map(r => r.map(cell)) })); }
+table(t) {
+      const o = Object.assign({ headFill: INK, headColor: '#ffffff' }, t, { cols: t.cols.map(c => Object.assign({}, c, { label: T(c.label) })), rows: t.rows.map(r => r.map(cell)) }), n = o.rows.length, z = o.size || 9, px = o.px || 6, py = o.py || 5, S = o.cols.reduce((a, c) => a + c.w, 0);
+      if (n > 3) { /* jamais une seule ligne reportée en haut de la page suivante */
+        const ht = r => { let k = 0; return Math.max(o.minH || 0, ...r.map(c => { const q = c && typeof c === 'object' ? c : { text: c }, sp = q.span || 1, w = o.cols.slice(k, k + sp).reduce((a, b) => a + b.w, 0) / S * this.W, bd = q.bold !== undefined ? q.bold : (o.cols[k] || {}).bold; k += sp; return this.measure(q.text || '', w - px * 2, { size: z, lh: 1.32, bold: bd }) + py * 2; })); };
+        const hs = o.rows.map(ht), tete = o.cols.some(c => c.label) && !o.plain ? ht(o.cols.map(c => ({ text: c.label, bold: true }))) : 0; let y = this.y + tete, der = 0; for (let i = 0; i < n; i++) { if (y + hs[i] > this.bottom + .5) { y = this.m.t + tete; der = i; } y += hs[i]; }
+        if (der === n - 1) { super.table(Object.assign({}, o, { rows: o.rows.slice(0, -2), after: 0 })); this.addPage({ landscape: this.p.land }); return super.table(Object.assign({}, o, { rows: o.rows.slice(-2) })); }
+      }
+      return super.table(o);
+    }
     /* coupe un texte à une largeur donnée, sur une ligne */
     cut(s, w, size, bold) { s = Doc.clean(T(s || '')).replace(/\n/g, ' '); if (this.textWidth(s, size, bold) <= w) return s; while (s.length > 1 && this.textWidth(s + '…', size, bold) > w) s = s.slice(0, -1); return s.trim() + '…'; }
     /* ligne en pointillés, comme la découpe d'un bon */
     perf(y, x1 = this.m.l, x2 = this.p.w - this.m.r, color = STEEL) { return this.line(x1, y, x2, y, { dash: '3 3', color, lw: .8 }); }
     sec(s) { this.n = (this.n || 0) + 1; return this.h1(`${this.n}. ${s}`); }
-    part(s, force) { if (this.y > this.m.t + (force ? 4 : (this.bottom - this.m.t) * .52)) this.addPage(); return this.sec(s); }
+    part(s, force) { if (force ? this.y > this.m.t + 4 : this.bottom - this.y < 138) this.addPage(); return this.sec(s); }
     /* hauteur d'un bloc, sans le dessiner */
     haut(f) { const y = this.y, n = this.p.ops.length, o = this.outline.length, b = this.m.b, sn = this.n; this.m.b = -1e5; f(); const h = this.y - y; this.m.b = b; this.n = sn; this.p.ops.length = n; this.outline.length = o; this.y = y; return h; }
     /* pose des blocs sans les couper, en comblant les bas de page */
-    pack(items, f) { let L = items.map(i => ({ i, h: this.haut(() => f(i)) })); while (L.length) { const free = this.bottom - this.y; let k = L.findIndex(e => e.h <= free + 8); if (k < 0) { if (this.y > this.m.t + 4) { this.addPage(); k = L.findIndex(e => e.h <= this.bottom - this.y + 8); } if (k < 0) k = 0; } f(L.splice(k, 1)[0].i); } return this; }
+pack(items, f) {
+      let L = items.map((i, n) => ({ i, n, h: this.haut(() => f(i)) }));
+      while (L.length) {
+        const libre = this.bottom - this.y + 12, l = L.slice(0, 11); let best = null, bs = 0;
+        const cherche = (k, tot, pris) => { if (tot > bs && pris.includes(0)) { bs = tot; best = pris.slice(); } for (let q = k; q < l.length; q++) if (tot + l[q].h <= libre) { pris.push(q); cherche(q + 1, tot + l[q].h, pris); pris.pop(); } };
+        cherche(0, 0, []); if (!best) { const q = this.y > this.m.t + 4 ? l.findIndex(e => e.h <= libre) : 0; if (q < 0) { this.addPage(); continue; } best = [q]; }
+        const P = best.map(q => l[q]); P.forEach(e => f(e.i)); L = L.filter(e => !P.includes(e));
+      } return this; }
     room(h) { if (!this.space(h)) this.addPage(); return this; }
     finish() {
       if (this.done) return this;
@@ -89,12 +104,12 @@
     d.part('L’essentiel, à afficher en cuisine', true);
     d.text('Cette page résume le plan pour toute l’équipe. Le détail se trouve dans les chapitres suivants.', { color: MUT, after: 8 });
     const pts = x.etapes.filter(e => e.niv === 'CCP').concat(x.etapes.filter(e => e.niv === 'PRPO' && !['froid', 'negatif', 'reception'].includes(e.id))), fr = s.froids || [];
-    const corps = (a, b) => { d.table({ size: 9, cols: [{ w: .5, label: 'Nos appareils', bold: true }, { w: .25, label: 'Température' }, { w: .25, label: 'Quand on relève' }], rows: fr.slice(0, a).map(f => { const c = D.cible(f); return [nz(f.nom, 'Appareil sans nom'), { text: c.txt, bold: true, color: RED }, f.type === 'chaud' ? 'Début et milieu de service' : 'Ouverture et fermeture']; }), after: 10 });
+    const corps = (a, b, z = 9) => { d.table({ size: z, py: z > 9 ? 6.5 : 5, cols: [{ w: .5, label: 'Nos appareils', bold: true }, { w: .25, label: 'Température' }, { w: .25, label: 'Quand on relève' }], rows: fr.slice(0, a).map(f => { const c = D.cible(f); return [nz(f.nom, 'Appareil sans nom'), { text: c.txt, bold: true, color: RED }, f.type === 'chaud' ? 'Début et milieu de service' : 'Ouverture et fermeture']; }), after: 10 });
       if (fr.length > a) d.text(`Les ${fr.length - a} autres appareils figurent au chapitre « Températures de conservation ».`, { size: 8.5, color: MUT });
-      if (pts.length) d.table({ size: 9, cols: [{ w: .24, label: 'Étape', bold: true }, { w: .38, label: 'La limite' }, { w: .38, label: 'Si elle est dépassée' }], rows: pts.slice(0, b).map(e => { const l = x.limites(e)[0]; return [{ text: e.court, bold: true, color: e.niv === 'CCP' ? RED : INK }, l ? `${l.q} : ${low(l.v)}` : '', x.liste(e.corr)[0]]; }), after: 10 }); };
-    let a = Math.min(9, fr.length), b = 9; while ((a > 4 || b > 4) && d.haut(() => corps(a, b)) > d.bottom - d.y - 128) { if (b > 6 || a <= 4) b--; else a--; } corps(a, b);
-    d.h3('Les réflexes de tous les jours', { size: 11.5 });
-    d.list(['Se laver les mains : en arrivant, après les toilettes, après le cru, la poubelle, le téléphone, l’argent.', 'Malade, vomissements, diarrhée ou plaie infectée : on prévient le responsable et on ne touche pas aux aliments.', 'Cru en bas, cuit en haut, tout est couvert et daté.', 'Un doute sur un produit : on ne goûte pas, on ne sert pas, on demande.', 'Un écart se note le jour même sur la fiche de non-conformité.'], { size: 9.5 });
+      if (pts.length) d.table({ size: z, py: z > 9 ? 6.5 : 5, cols: [{ w: .24, label: 'Étape', bold: true }, { w: .38, label: 'La limite' }, { w: .38, label: 'Si elle est dépassée' }], rows: pts.slice(0, b).map(e => { const l = x.limites(e)[0]; return [{ text: e.court, bold: true, color: e.niv === 'CCP' ? RED : INK }, l ? `${l.q} : ${low(l.v)}` : '', x.liste(e.corr)[0]]; }), after: 10 }); };
+    let a = Math.min(9, fr.length), b = 9; while ((a > 4 || b > 4) && d.haut(() => corps(a, b)) > d.bottom - d.y - 128) { if (b > 6 || a <= 4) b--; else a--; } const zz = a === Math.min(9, fr.length) && b >= Math.min(9, pts.length) ? [11.5, 10.8, 10, 9].find(z => d.haut(() => corps(a, b, z)) <= d.bottom - d.y - 150) || 9 : 9; corps(a, b, zz);
+    d.h3('Les réflexes de tous les jours', { size: zz > 9 ? 13 : 11.5 });
+    d.list(['Se laver les mains : en arrivant, après les toilettes, après le cru, la poubelle, le téléphone, l’argent.', 'Malade, vomissements, diarrhée ou plaie infectée : on prévient le responsable et on ne touche pas aux aliments.', 'Cru en bas, cuit en haut, tout est couvert et daté.', 'Un doute sur un produit : on ne goûte pas, on ne sert pas, on demande.', 'Un écart se note le jour même sur la fiche de non-conformité.'], { size: zz > 9 ? 10.8 : 9.5 });
   }
   const low = v => typeof v === 'string' && !/^(Salmonella|Clostridium|Listeria|Norovirus|E\.)/.test(v) && /^[A-ZÉÀ][a-zéèàê’ ]/.test(v) ? v[0].toLowerCase() + v.slice(1) : v;
 
@@ -127,7 +142,7 @@
     if (x.tech.has('hachavance')) add('Viande hachée à l’avance', 'Déclaration à la DDPP et analyses microbiologiques chaque semaine.', 'O');
     if (x.zones.has('camion') || x.mode.has('marche')) add('Emplacements', 'Autorisation de la commune ou accord du propriétaire ; liste des lieux transmise à la DDPP.', 'O');
     add('Tri des biodéchets', 'Bac séparé et collecte ou compostage, sans seuil minimum depuis le 1er janvier 2024.', 'O', { collecte: S.oui, compost: S.oui, non: S.non }[s.biodechets]);
-    d.bloc(() => { d.sec('Nos démarches administratives'); d.table({ size: 9, cols: [{ w: .25, label: 'Démarche' }, { w: .47, label: 'Ce qu’il faut savoir' }, { w: .14, label: 'Statut' }, { w: .14, label: 'Où en est-on' }], rows: R }); });
+    d.bloc(() => { d.sec('Nos démarches administratives'); d.table({ size: 9, cols: [{ w: .25, label: 'Démarche' }, { w: .47, label: 'Ce qu’il faut savoir' }, { w: .14, label: 'Statut' }, { w: .14, label: 'Où en est-on' }], rows: R }); }, 230);
   }
 
   /* ---------- bonnes pratiques ---------- */
@@ -155,7 +170,8 @@
     d.table({ size: 9, cols: [{ w: .34, label: 'Nos produits', bold: true }, { w: .3, label: 'Usage' }, { w: .18, label: 'Dosage' }, { w: .18, label: 'Temps d’action' }], rows: pn.length ? pn.map(p => [p.nom, nz(p.usage, 'Selon l’étiquette'), nz(p.dose, 'Voir l’étiquette'), nz(p.temps, 'Voir l’étiquette')]) : [['Dégraissant alimentaire', 'Graisses, plaques, sols', 'Voir l’étiquette', 'Voir l’étiquette'], ['Désinfectant ou produit 2 en 1', 'Plans de travail, matériel, poignées', 'Voir l’étiquette', 'Voir l’étiquette']] });
     d.h3('La méthode, toujours dans cet ordre'); d.list(['Débarrasser et enlever les restes.', 'Passer le détergent, frotter.', 'Rincer.', 'Appliquer le désinfectant et attendre le temps indiqué : c’est l’étape la plus souvent sautée.', 'Rincer à l’eau potable tout ce qui touche les aliments, laisser sécher à l’air.'], { ordered: true });
     d.callout('Sécurité', 'Ne jamais mélanger deux produits, surtout la Javel avec un détartrant ou un acide : le gaz dégagé est toxique. Garder les fiches de données de sécurité dans ce classeur.', { fill: PINK });
-    d.pack(x.zone, z => { if (d.y > d.m.t + 4) d.y += 2; d.h2(z.label); d.table({ size: 8.8, py: 4, zebra: true, cols: [{ w: .32, label: 'Quoi', bold: true }, { w: .23, label: 'Quand' }, { w: .45, label: 'Comment' }], rows: z.t.map(t => [t[0], D.FREQ[t[1]], t[2]]), after: 6 }); });
+    { const w = [.32, .23, .45], noms = ['Quoi', 'Quand', 'Comment']; let vu = 0; d.h2('Zone par zone');
+      d.pack(x.zone, z => { const neuf = !vu || d.y < d.m.t + 2; if (d.m.b > 0) vu = 1; if (neuf) { let X = d.m.l; d.rect(X, d.y, d.W, 21, { fill: INK }); noms.forEach((t, k) => { d.str(t, X + 6, d.y + 14, { size: 8.8, bold: true, color: '#fff' }); X += w[k] * d.W; }); d.y += 21; } d.rect(d.m.l, d.y, d.W, 21, { fill: '#DFE4E5' }); d.str(z.label, d.m.l + 6, d.y + 14.5, { size: 10, bold: true, color: RED }); d.y += 21; d.table({ size: 8.8, py: 4, cols: [{ w: w[0], bold: true }, { w: w[1] }, { w: w[2] }], rows: z.t.map(t => [t[0], D.FREQ[t[1]], t[2]]), after: 0 }); }); d.y += 12; }
 
     d.part('Températures de conservation');
     d.text('Chaque appareil est réglé sur le produit le plus fragile qu’il contient. C’est la règle qui évite le plus d’erreurs.', { after: 8 });
@@ -168,7 +184,7 @@
     d.bloc(() => { d.sec('Durées de vie de nos préparations');
     d.text('Un produit fait maison ou ouvert n’a plus la date de son emballage. Nous fixons la nôtre et nous l’écrivons dessus.', { after: 6 });
     d.table({ size: 9, cols: [{ w: .42, label: 'Préparation', bold: true }, { w: .27, label: 'Durée au plus' }, { w: .13, label: 'Statut' }, { w: .18, label: 'Origine' }], rows: D.DUREES.filter(r => r.si(x)).map(r => [r.q, { text: r.v(s), bold: true }, st(x.t(r.s)), { text: srcC(r.src), color: MUT }]) });
-    d.text('Le jour de fabrication ne compte pas : fabriqué lundi avec 3 jours de durée, le plat se sert jusqu’à jeudi soir. La date d’origine du fournisseur n’est jamais dépassée. Pour aller plus loin que ces durées, il faut une étude de vieillissement.', { size: 9, color: MUT }); });
+    d.text('Le jour de fabrication ne compte pas : fabriqué lundi avec 3 jours de durée, le plat se sert jusqu’à jeudi soir. La date d’origine du fournisseur n’est jamais dépassée. Pour aller plus loin que ces durées, il faut une étude de vieillissement.', { size: 9, color: MUT }); }, 240);
 
     d.part('Nuisibles, eau et déchets');
     d.h2('Nuisibles');
@@ -178,16 +194,16 @@
 
     d.bloc(() => { d.sec('Allergènes');
     d.text('Quatorze allergènes doivent être signalés par écrit au client : gluten, crustacés, œufs, poissons, arachides, soja, lait, fruits à coque, céleri, moutarde, sésame, sulfites (au-delà de 10 mg par kilo ou par litre), lupin et mollusques.', { after: 6 });
-    d.list([{ carte: 'Chez nous, l’information figure sur la carte ou le menu.', classeur: 'Chez nous, l’information se trouve dans un classeur consultable librement par le client.', etiquette: 'Chez nous, l’information est écrite sur l’étiquette, à côté de chaque produit.', site: 'Chez nous, l’information est écrite sur la page de commande et sur l’emballage.' }[s.allerg] || 'Le support écrit reste à mettre en place : carte, classeur ou étiquette.', 'La liste est refaite dès qu’une recette ou un fournisseur change.', 'Commande d’un client allergique : on lit la fiche, on ne répond jamais de mémoire. On lave le plan de travail et les ustensiles, on prépare à part, on sert en premier.', 'En cas de doute sur une trace possible, on le dit au client.']); });
+    d.list([{ carte: 'Chez nous, l’information figure sur la carte ou le menu.', classeur: 'Chez nous, l’information se trouve dans un classeur consultable librement par le client.', etiquette: 'Chez nous, l’information est écrite sur l’étiquette, à côté de chaque produit.', site: 'Chez nous, l’information est écrite sur la page de commande et sur l’emballage.' }[s.allerg] || 'Le support écrit reste à mettre en place : carte, classeur ou étiquette.', 'La liste est refaite dès qu’une recette ou un fournisseur change.', 'Commande d’un client allergique : on lit la fiche, on ne répond jamais de mémoire. On lave le plan de travail et les ustensiles, on prépare à part, on sert en premier.', 'En cas de doute sur une trace possible, on le dit au client.']); }, 190);
   }
 
   /* ---------- HACCP ---------- */
   const NC = { BPH: ['#FFFFFF', STEEL, INK], PRPO: ['#FFFFFF', INK, INK], CCP: [RED, RED, '#FFFFFF'] };
   function diagramme(d, x) {
-    const E = x.etapes, n = 3, g = 26, w = (d.W - g * (n - 1)) / n, h = 40, rows = Math.ceil(E.length / n), gy = rows > 8 ? 18 : 22; d.room(rows * (h + gy)); const y0 = d.y;
+    const E = x.etapes, n = 3, g = 26, w = (d.W - g * (n - 1)) / n, h = 36, rows = Math.ceil(E.length / n), gy = 16; d.room(rows * (h + gy)); const y0 = d.y;
     const pos = i => { const r = Math.floor(i / n), c = r % 2 ? n - 1 - i % n : i % n; return [d.m.l + c * (w + g), y0 + r * (h + gy)]; };
     E.forEach((e, i) => { if (i < E.length - 1) { const [a, b] = pos(i), [a2, b2] = pos(i + 1); if (b === b2) { const right = a2 > a, xa = right ? a + w : a, xb = right ? a2 : a2 + w, q = right ? -4 : 4; d.line(xa, b + h / 2, xb, b + h / 2, { color: STEEL, lw: 1.4 }); d.path([['M', xb + q, b + h / 2 - 3.5], ['L', xb, b + h / 2], ['L', xb + q, b + h / 2 + 3.5]], { stroke: STEEL, lw: 1.4 }); } else { d.line(a + w / 2, b + h, a + w / 2, b2, { color: STEEL, lw: 1.4 }); d.path([['M', a + w / 2 - 3.5, b2 - 4], ['L', a + w / 2, b2], ['L', a + w / 2 + 3.5, b2 - 4]], { stroke: STEEL, lw: 1.4 }); } } });
-    E.forEach((e, i) => { const [a, b] = pos(i), c = NC[e.niv]; d.rect(a, b, w, h, { fill: c[0], stroke: c[1], lw: e.niv === 'PRPO' ? 1.5 : 1, radius: 3 }); if (e.niv === 'PRPO') d.rect(a, b, 5, h, { fill: INK, radius: 1 }); d.str(e.court, a + 13, b + 17, { size: d.fit(T(e.court), w - 20, 11, true), bold: true, color: c[2] }); d.str(D.NIV[e.niv].l, a + 13, b + 30, { size: 8, color: e.niv === 'CCP' ? '#FFFFFF' : MUT }); });
+    E.forEach((e, i) => { const [a, b] = pos(i), c = NC[e.niv]; d.rect(a, b, w, h, { fill: c[0], stroke: c[1], lw: e.niv === 'PRPO' ? 1.5 : 1, radius: 3 }); if (e.niv === 'PRPO') d.rect(a, b, 5, h, { fill: INK, radius: 1 }); d.str(e.court, a + 13, b + 16, { size: d.fit(T(e.court), w - 20, 11, true), bold: true, color: c[2] }); d.str(D.NIV[e.niv].l, a + 13, b + 28.500, { size: 8, color: e.niv === 'CCP' ? '#FFFFFF' : MUT }); });
     d.y = y0 + rows * (h + gy) + 2;
   }
   function matrice(d, s, x) {
@@ -215,18 +231,18 @@
     d.text('HACCP est une méthode en sept principes : repérer les dangers, trouver les étapes où on peut les maîtriser, fixer une limite, surveiller, corriger, vérifier, noter. Elle est imposée par l’article 5 du règlement (CE) n° 852/2004, avec des documents adaptés à la taille de l’entreprise.', { after: 8 });
     d.kv([['Ce que couvre l’étude', `Toutes les denrées reçues, préparées et vendues par ${D.nomde(s)}, de la livraison à la remise au client`], ['Conduite par', nz(s.resp, 'Le responsable du plan, à désigner')], ['À qui s’adressent nos produits', 'Tout public, y compris des personnes fragiles : jeunes enfants, femmes enceintes, personnes âgées ou malades'], ['Appuis', 'Guide de bonnes pratiques d’hygiène du restaurateur et vade-mecum d’inspection de la Direction générale de l’alimentation'], ['À revoir', 'Chaque année, et dès qu’un plat, un équipement ou une façon de faire change']]);
     d.h2('Trois niveaux de vigilance'); d.table({ size: 9.5, cols: [{ w: .24, bold: true }, { w: .76 }], plain: true, rows: ['BPH', 'PRPO', 'CCP'].map(k => [{ text: D.NIV[k].l, bold: true, color: k === 'CCP' ? RED : INK }, D.NIV[k].d]) });
-    { const rg = Math.ceil(x.etapes.length / 3); d.room(rg * (rg > 8 ? 58 : 62) + 78); } d.h2('Le trajet de nos produits'); d.text('Toutes les étapes de la maison, de la livraison au client.' + ((s.carte || []).some(c => c && D.PR[c.p]) ? ' Un plat n’en traverse qu’une partie : le chapitre suivant montre lesquelles.' : ''), { size: 9.5, color: MUT, after: 8 }); diagramme(d, x);
-    d.sec('Notre carte, étape par étape'); if ((s.carte || []).some(c => c && D.PR[c.p])) d.text('Chaque plat suit son chemin. Les ronds rouges sont les étapes où une erreur ne se rattrape pas.', { after: 4 }); matrice(d, s, x);
+    d.room(Math.ceil(x.etapes.length / 3) * 52 + 50); d.h2('Le trajet de nos produits'); d.text('Toutes les étapes de la maison, de la livraison au client.' + ((s.carte || []).some(c => c && D.PR[c.p]) ? ' Un plat n’en traverse qu’une partie : le chapitre « Notre carte » montre lesquelles.' : ''), { size: 9.5, color: MUT, after: 8 }); diagramme(d, x);
+    /* l'ordre des deux chapitres dépend de la place restante, pour ne pas laisser un grand blanc */
+    const carte = () => { d.bloc(() => { d.sec('Notre carte, étape par étape'); if ((s.carte || []).some(c => c && D.PR[c.p])) d.text('Chaque plat suit son chemin. Les ronds rouges sont les étapes où une erreur ne se rattrape pas.', { after: 4 }); matrice(d, s, x); }, 330); }, dangers = () => { d.part('Analyse des dangers'); d.text('Pour chaque étape : ce qui peut arriver, pourquoi, et comment nous le maîtrisons. Le classement en découle.', { after: 8 });
+          d.table({ size: 8.3, py: 4, cols: [{ w: .165, label: 'Étape', bold: true }, { w: .245, label: 'Danger' }, { w: .215, label: 'Cause probable' }, { w: .245, label: 'Maîtrise principale' }, { w: .13, label: 'Classement' }], rows: x.etapes.flatMap(e => { const m = D.MAITRISE[e.id] || x.liste(e.mesures); return e.dangers.map((g, i) => [i ? '' : e.court, `${g[0]} : ${low(g[1])}`, g[2], m[Math.min(i, m.length - 1)], i ? '' : { text: D.NIV[e.niv].l, bold: true, color: e.niv === 'CCP' ? RED : e.niv === 'PRPO' ? INK : MUT }]); }) });
+          d.callout('Comment le classement est décidé', 'Point critique : la limite se mesure sur le moment et aucune étape suivante ne rattrape l’erreur. Point à surveiller : l’étape compte et se contrôle régulièrement, mais une autre barrière existe. Bonne pratique : le geste d’hygiène habituel suffit.'); };
+    const h0 = d.haut(carte), l0 = d.bottom - d.y; if (h0 - 14 > l0 && l0 > 190 && l0 < 330) { dangers(); carte(); } else { carte(); dangers(); }
 
-    d.part('Analyse des dangers'); d.text('Pour chaque étape : ce qui peut arriver, pourquoi, et comment nous le maîtrisons. Le classement en découle.', { after: 8 });
-    d.table({ size: 8.3, py: 4, cols: [{ w: .165, label: 'Étape', bold: true }, { w: .245, label: 'Danger' }, { w: .215, label: 'Cause probable' }, { w: .245, label: 'Maîtrise principale' }, { w: .13, label: 'Classement' }], rows: x.etapes.flatMap(e => { const m = D.MAITRISE[e.id] || x.liste(e.mesures); return e.dangers.map((g, i) => [i ? '' : e.court, `${g[0]} : ${low(g[1])}`, g[2], m[Math.min(i, m.length - 1)], i ? '' : { text: D.NIV[e.niv].l, bold: true, color: e.niv === 'CCP' ? RED : e.niv === 'PRPO' ? INK : MUT }]); }) });
-    d.callout('Comment le classement est décidé', 'Point critique : la limite se mesure sur le moment et aucune étape suivante ne rattrape l’erreur. Point à surveiller : l’étape compte et se contrôle régulièrement, mais une autre barrière existe. Bonne pratique : le geste d’hygiène habituel suffit.');
-
-    d.part('Nos points critiques et nos points à surveiller'); const E = x.etapes.filter(e => e.niv === 'CCP').concat(x.etapes.filter(e => e.niv === 'PRPO')); d.pack(E, e => etape(d, s, x, e));
+    const E = x.etapes.filter(e => e.niv === 'CCP').concat(x.etapes.filter(e => e.niv === 'PRPO')); const place = d.bottom - d.y - 44, tient = E.findIndex(e => d.haut(() => etape(d, s, x, e)) <= place); if (tient > 0 && E[tient].niv === E[0].niv) E.unshift(E.splice(tient, 1)[0]); else if (tient !== 0) d.room(420); d.part('Nos points critiques et nos points à surveiller'); d.pack(E, e => etape(d, s, x, e));
 
     d.bloc(() => { d.sec('Vérifier que le plan fonctionne');
     d.table({ size: 9, cols: [{ w: .4, label: 'Vérification', bold: true }, { w: .35, label: 'Par qui' }, { w: .25, label: 'Fréquence' }], rows: [['Relecture des fiches remplies, signature', nz(s.resp, 'Le responsable du plan'), 'Chaque semaine'], ['Contrôle des thermomètres (glace fondante)', nz(s.resp, 'Le responsable du plan'), 'Deux fois par an'], ['Analyses de surfaces et d’aliments', nz(s.labo, 'Laboratoire à choisir'), nz(s.laboFreq, 'À définir selon l’activité')], ['Tour complet des locaux avec ce document', nz(s.resp, 'Le responsable du plan'), 'Tous les 3 mois'], ['Révision du plan', nz(s.resp, 'Le responsable du plan'), 'Une fois par an et à chaque changement']] });
-    d.text('Les résultats d’analyses se gardent 3 ans. Aucun texte n’impose un nombre d’analyses à un petit restaurant ; elles sont la meilleure preuve que les gestes sont efficaces. Pour les produits prêts à manger qui se gardent plusieurs jours, les règles sur Listeria ont changé le 1er juillet 2026 : celui qui fixe la durée de vie doit pouvoir la justifier.', { size: 9, color: MUT }); });
+    d.text('Les résultats d’analyses se gardent 3 ans. Aucun texte n’impose un nombre d’analyses à un petit restaurant ; elles sont la meilleure preuve que les gestes sont efficaces. Pour les produits prêts à manger qui se gardent plusieurs jours, les règles sur Listeria ont changé le 1er juillet 2026 : celui qui fixe la durée de vie doit pouvoir la justifier.', { size: 9, color: MUT }); }, 195);
   }
 
   /* ---------- traçabilité, alertes ---------- */
@@ -246,18 +262,19 @@
     d.bloc(() => { d.sec('Un client signale qu’il a été malade');
     d.text('Deux personnes malades après un même repas suffisent à parler de toxi-infection alimentaire collective. On prévient sans attendre, même sans certitude.', { after: 6 });
     d.list(['Écouter, noter : nom, téléphone, date et heure du repas, plats, symptômes, heure du début. Conseiller de voir un médecin.', 'Dès deux malades : appeler l’agence régionale de santé et la DDPP, sans délai.', 'Ne plus servir les plats suspects. Garder les restes au froid, fermés et étiquetés : on ne les jette pas et on ne les fait pas analyser sans l’accord de la DDPP.', 'Réunir les menus des derniers jours, les bons de livraison, les relevés de température et les fiches de refroidissement.', 'Prévenir l’assureur.'], { ordered: true });
-    d.text('Source : ' + D.SRC.it55.t + '.', { size: 8.5, color: MUT }); });
+    d.text('Source : ' + D.SRC.it55.t + '.', { size: 8.5, color: MUT }); }, 200);
 
-    d.bloc(() => { d.sec('Engagement et signatures');
+    const signer = seule => d.bloc(() => { d.sec('Engagement et signatures');
     d.text(`Je soussigné(e), ${nz(s.resp, '..............................................')}, responsable de ce plan, m’engage à l’appliquer, à le faire connaître à l’équipe et à le tenir à jour.`, { after: 10 });
-    d.signatures([{ title: 'Le responsable du plan', sub: 'Date et signature' }, { title: 'L’exploitant, si c’est une autre personne', sub: 'Date et signature' }], 88);
-    d.h3('Suivi des mises à jour'); d.table({ size: 9, grid: true, cols: [{ w: .2, label: 'Date' }, { w: .55, label: 'Ce qui a changé' }, { w: .25, label: 'Signature' }], minH: 21, rows: [[dfr(s.date), 'Première version de ce document', ''], ['', '', ''], ['', '', ''], ['', '', '']] }); });
-
-    d.part('Textes et sources', true);
+    d.signatures([{ title: 'Le responsable du plan', sub: 'Date et signature' }, { title: 'L’exploitant, si c’est une autre personne', sub: 'Date et signature' }], seule ? 88 : 62);
+    d.h3('Suivi des mises à jour'); d.table({ size: 9, grid: true, cols: [{ w: .2, label: 'Date' }, { w: .55, label: 'Ce qui a changé' }, { w: .25, label: 'Signature' }], minH: 21, rows: [[dfr(s.date), 'Première version de ce document', '']].concat(Array.from({ length: Math.max(3, seule && d.m.b > 0 ? Math.min(17, Math.floor((d.bottom - d.y - 50) / 21)) : 3) - (seule ? 0 : 1) }, () => ['', '', ''])) }); }), avant = d.haut(() => signer(false)) - 12 <= d.bottom - d.y; if (avant) signer(false);
+    const ids = new Set(['r852', 'r178', 'a2009', 'a2013', 'vm', 'gbph', 'it528', 'it756', 'it55', 'dix', 'sal', 'entame', 'spAll', 'rappel', 'bio']); x.etapes.forEach(e => x.limites(e).forEach(l => ids.add(l.src))); D.DUREES.forEach(r => r.si(x) && ids.add(r.src)); if (x.animal || x.mode.has('pros')) ids.add('spAgr'); ids.add('it185'); if (x.orig) ids.add('orig'); if (x.zones.has('camion')) ids.add('truck');
+    const KS = Object.keys(D.SRC).filter(k => ids.has(k) && D.SRC[k].u); d.room(240);
+    d.sec('Textes et sources');
     d.callout('Ce que ce document est, et n’est pas', 'Une aide à la rédaction, construite avec les réponses de l’exploitant. Elle ne remplace ni la visite des lieux, ni l’avis de la DDPP, ni une étude de laboratoire quand elle est nécessaire. Le responsable vérifie chaque page, corrige ce qui ne correspond pas à la réalité, puis signe.');
     d.text(`Textes et guides consultés, vérifiés le ${D.VERIF}. Les adresses sont cliquables dans le PDF.`, { after: 8 });
-    const ids = new Set(['r852', 'r178', 'a2009', 'a2013', 'vm', 'gbph', 'it528', 'it756', 'it55', 'dix', 'sal', 'entame', 'spAll', 'rappel', 'bio']); x.etapes.forEach(e => x.limites(e).forEach(l => ids.add(l.src))); D.DUREES.forEach(r => r.si(x) && ids.add(r.src)); if (x.animal || x.mode.has('pros')) ids.add('spAgr'); ids.add('it185'); if (x.orig) ids.add('orig'); if (x.zones.has('camion')) ids.add('truck');
-    const KS = Object.keys(D.SRC).filter(k => ids.has(k) && D.SRC[k].u), pas = Math.max(1.2, Math.min(17, (d.bottom - d.y) / KS.length - 21.5)); KS.forEach(k => { const r = D.SRC[k], h = d.measure(r.t, d.W - 12, { size: 9.5 }) + 10; d.ensure(h); const y = d.y; d.circle(d.m.l + 3, y + 7, 1.7, { fill: RED }); const hh = d.block(r.t, d.m.l + 12, y, d.W - 12, { size: 9.5 }); const u = d.cut(r.u.replace(/^https:\/\//, ''), d.W - 14, 8); d.str(u, d.m.l + 12, y + hh + 8, { size: 8, color: MUT }); d.link(d.m.l, y, d.W, hh + 11, r.u); d.y = y + hh + 8.2 + pas; });
+    const lg = KS.reduce((a, k) => a + d.measure(D.SRC[k].t, d.W - 12, { size: 9.5 }) + 8.2, 0), pas = lg + KS.length * .6 <= d.bottom - d.y ? Math.min(6, (d.bottom - d.y - lg) / KS.length) : 5; KS.forEach(k => { const r = D.SRC[k], h = d.measure(r.t, d.W - 12, { size: 9.5 }) + 10; d.ensure(h); const y = d.y; d.circle(d.m.l + 3, y + 7, 1.7, { fill: RED }); const hh = d.block(r.t, d.m.l + 12, y, d.W - 12, { size: 9.5 }); const u = d.cut(r.u.replace(/^https:\/\//, ''), d.W - 14, 8); d.str(u, d.m.l + 12, y + hh + 8, { size: 8, color: MUT }); d.link(d.m.l, y, d.W, hh + 11, r.u); d.y = y + hh + 8.2 + pas; });
+    if (!avant) signer(true);
   }
 
   function sommaire(d, s) {
