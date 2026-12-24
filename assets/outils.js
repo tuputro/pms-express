@@ -1,7 +1,7 @@
 /* outils.js — les quatre outils gratuits (chaque page n'active que le sien) */
 (function () {
   'use strict';
-  const { $, h, calm } = K, T = s => s.replace(/(\d) (°C|kg|km|h|min|jours|litres|%)/g, '$1\u00a0$2').replace(/ ([:;!?])/g, '\u00a0$1');
+  const { $, h, calm } = K, T = s => s.replace(/« /g, '«\u00a0').replace(/(\d) (°C|kg|km|h|min|jours|litres|%)/g, '$1\u00a0$2').replace(/ ([:;!?])/g, '\u00a0$1');
 
   /* ---------- test avant contrôle ---------- */
   const test = $('#test');

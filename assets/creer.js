@@ -79,13 +79,15 @@
 
   /* ---------- questionnaire ---------- */
   let wz, dernier = st.s.metier;
-  function lance() { wz = K.wizard({ el: $('#questions'), store: st, steps, autoNext: true, finishLabel: 'Terminer mon plan', onFinish: envoi, onStep: (i, s) => setTimeout(() => i ? vise(s.page) : pv.goto(0), 260) }); }
+  function lance() { wz = K.wizard({ el: $('#questions'), store: st, steps, autoNext: true, finishLabel: 'Terminer mon plan', onFinish: envoi, onStep: (i, s) => { K.ls.set('pms-express-etape', i); setTimeout(() => i ? vise(s.page) : pv.goto(0), 260); } }); }
+  /* un double clic ne saute pas une étape */
+  let clic = -1e4; $('#questions').addEventListener('submit', e => { const n = performance.now(); if (n - clic < 480) { e.preventDefault(); e.stopImmediatePropagation(); } else clic = n; }, true);
   const applique = id => { D.applique(st.s, id); dernier = id; st.touch(); };
   st.on((s, p) => {
     if (p === 'metier' && s.metier && s.metier !== dernier) { applique(s.metier); K.toast(`Réponses préparées pour ${D.M[s.metier].un}`); }
     if (p === 'ent' && s.ent) { if (!s.enseigne && s.ent.nom) s.enseigne = s.ent.nom.replace(/\s*\(.*\)$/, '').slice(0, 80); if (!s.resp && s.ent.dirigeant) s.resp = s.ent.dirigeant.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, c => c.toUpperCase()); }
   });
-  lance();
+  const reprise = K.ls.get('pms-express-etape'); lance(); if (st.s.metier && reprise > 0) { wz.go(reprise); if (st.s.enseigne) K.toast('Vous reprenez où vous en étiez'); }
   /* arrivée depuis l'accueil : ?metier=… */
   const u = new URL(location.href), m0 = u.searchParams.get('metier');
   if (m0) { u.searchParams.delete('metier'); history.replaceState(null, '', u); if (D.M[m0]) { if (!st.s.metier) { st.s.metier = m0; applique(m0); lance(); wz.go(1); } else if (st.s.metier !== m0) K.confirm('Changer de métier ?', `Vous avez déjà commencé un document pour ${D.M[st.s.metier].un}. Repartir sur ${D.M[m0].un} remplace les produits, les gestes et les appareils cochés.`, 'Changer').then(ok => { if (ok) { st.s.metier = m0; applique(m0); lance(); wz.go(1); } }); } }
