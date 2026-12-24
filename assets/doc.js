@@ -96,7 +96,7 @@
     d.h3('Les réflexes de tous les jours', { size: 11.5 });
     d.list(['Se laver les mains : en arrivant, après les toilettes, après le cru, la poubelle, le téléphone, l’argent.', 'Malade, vomissements, diarrhée ou plaie infectée : on prévient le responsable et on ne touche pas aux aliments.', 'Cru en bas, cuit en haut, tout est couvert et daté.', 'Un doute sur un produit : on ne goûte pas, on ne sert pas, on demande.', 'Un écart se note le jour même sur la fiche de non-conformité.'], { size: 9.5 });
   }
-  const low = v => typeof v === 'string' && !/^(Salmonella|Clostridium|Listeria|Norovirus|E\.)/.test(v) && /^[A-ZÉÀ][a-zéèàê’]/.test(v) ? v[0].toLowerCase() + v.slice(1) : v;
+  const low = v => typeof v === 'string' && !/^(Salmonella|Clostridium|Listeria|Norovirus|E\.)/.test(v) && /^[A-ZÉÀ][a-zéèàê’ ]/.test(v) ? v[0].toLowerCase() + v.slice(1) : v;
 
   /* ---------- établissement, équipe, démarches ---------- */
   function etablissement(d, s, x) {
@@ -184,7 +184,7 @@
   /* ---------- HACCP ---------- */
   const NC = { BPH: ['#FFFFFF', STEEL, INK], PRPO: ['#FFFFFF', INK, INK], CCP: [RED, RED, '#FFFFFF'] };
   function diagramme(d, x) {
-    const E = x.etapes, n = 3, g = 26, w = (d.W - g * (n - 1)) / n, h = 40, gy = 22, rows = Math.ceil(E.length / n); d.room(rows * (h + gy) + 50); const y0 = d.y;
+    const E = x.etapes, n = 3, g = 26, w = (d.W - g * (n - 1)) / n, h = 40, rows = Math.ceil(E.length / n), gy = rows > 8 ? 18 : 22; d.room(rows * (h + gy)); const y0 = d.y;
     const pos = i => { const r = Math.floor(i / n), c = r % 2 ? n - 1 - i % n : i % n; return [d.m.l + c * (w + g), y0 + r * (h + gy)]; };
     E.forEach((e, i) => { if (i < E.length - 1) { const [a, b] = pos(i), [a2, b2] = pos(i + 1); if (b === b2) { const right = a2 > a, xa = right ? a + w : a, xb = right ? a2 : a2 + w, q = right ? -4 : 4; d.line(xa, b + h / 2, xb, b + h / 2, { color: STEEL, lw: 1.4 }); d.path([['M', xb + q, b + h / 2 - 3.5], ['L', xb, b + h / 2], ['L', xb + q, b + h / 2 + 3.5]], { stroke: STEEL, lw: 1.4 }); } else { d.line(a + w / 2, b + h, a + w / 2, b2, { color: STEEL, lw: 1.4 }); d.path([['M', a + w / 2 - 3.5, b2 - 4], ['L', a + w / 2, b2], ['L', a + w / 2 + 3.5, b2 - 4]], { stroke: STEEL, lw: 1.4 }); } } });
     E.forEach((e, i) => { const [a, b] = pos(i), c = NC[e.niv]; d.rect(a, b, w, h, { fill: c[0], stroke: c[1], lw: e.niv === 'PRPO' ? 1.5 : 1, radius: 3 }); if (e.niv === 'PRPO') d.rect(a, b, 5, h, { fill: INK, radius: 1 }); d.str(e.court, a + 13, b + 17, { size: d.fit(T(e.court), w - 20, 11, true), bold: true, color: c[2] }); d.str(D.NIV[e.niv].l, a + 13, b + 30, { size: 8, color: e.niv === 'CCP' ? '#FFFFFF' : MUT }); });
@@ -195,7 +195,7 @@
     const used = new Set(); plats.forEach(c => D.PR[c.p].e.forEach(e => used.add(e))); const E = D.ETAPES.filter(e => used.has(e.id)), nw = Math.min(210, d.W * .4), cw = (d.W - nw) / E.length, hh = 78, rh = 23;
     const head = () => { E.forEach((e, i) => { const cx = d.m.l + nw + cw * (i + .5); d.str(e.court, cx + 2, d.y + hh - 5, { size: 8.5, bold: true, rotate: Math.PI / 3.2, color: e.niv === 'CCP' ? RED : INK }); }); d.y += hh; d.line(d.m.l, d.y, d.m.l + d.W, d.y, { color: INK, lw: 1.2 }); };
     d.room(hh + rh * 3); head();
-    plats.forEach((c, k) => { const nm = d.cut(nz(c.nom, 'Plat sans nom'), nw - 10, 9.5, true); if (!d.space(rh + 4)) { d.addPage(); head(); } if (k % 2) d.rect(d.m.l, d.y, d.W, rh, { fill: SOFT }); d.str(nm, d.m.l + 5, d.y + 10, { size: 9.5, bold: true }); d.str(d.cut(D.PR[c.p].label, nw - 10, 7.8), d.m.l + 5, d.y + 19.5, { size: 7.8, color: MUT });
+    plats.forEach((c, k) => { const n0 = nz(c.nom, 'Plat sans nom'), zn = d.fit(T(n0), nw - 10, 9.5, true, 7), nm = d.cut(n0, nw - 10, zn, true); if (!d.space(rh + 4)) { d.addPage(); head(); } if (k % 2) d.rect(d.m.l, d.y, d.W, rh, { fill: SOFT }); d.str(nm, d.m.l + 5, d.y + 10, { size: zn, bold: true }); d.str(d.cut(D.PR[c.p].label, nw - 10, 7.8), d.m.l + 5, d.y + 19.5, { size: 7.8, color: MUT });
       const ids = E.map(e => D.PR[c.p].e.includes(e.id)); let a = ids.indexOf(true), b = ids.lastIndexOf(true); const X = i => d.m.l + nw + cw * (i + .5), cy = d.y + rh / 2; if (b > a) d.line(X(a), cy, X(b), cy, { color: LINE, lw: 1.2 });
       E.forEach((e, i) => { if (ids[i]) d.circle(X(i), cy, 5, { fill: e.niv === 'CCP' ? RED : e.niv === 'PRPO' ? INK : '#FFFFFF', stroke: e.niv === 'CCP' ? RED : e.niv === 'PRPO' ? INK : STEEL, lw: 1.3 }); }); d.y += rh; d.line(d.m.l, d.y, d.m.l + d.W, d.y, { lw: .5 }); });
     d.y += 12; let lx = d.m.l; [['CCP', RED, RED], ['PRPO', INK, INK], ['BPH', '#FFFFFF', STEEL]].forEach(([k, f, sk]) => { d.circle(lx + 5, d.y + 4, 4.5, { fill: f, stroke: sk, lw: 1.2 }); d.str(D.NIV[k].l, lx + 14, d.y + 7, { size: 8.5 }); lx += 120; }); d.y += 22;
@@ -215,8 +215,8 @@
     d.text('HACCP est une méthode en sept principes : repérer les dangers, trouver les étapes où on peut les maîtriser, fixer une limite, surveiller, corriger, vérifier, noter. Elle est imposée par l’article 5 du règlement (CE) n° 852/2004, avec des documents adaptés à la taille de l’entreprise.', { after: 8 });
     d.kv([['Ce que couvre l’étude', `Toutes les denrées reçues, préparées et vendues par ${D.nomde(s)}, de la livraison à la remise au client`], ['Conduite par', nz(s.resp, 'Le responsable du plan, à désigner')], ['À qui s’adressent nos produits', 'Tout public, y compris des personnes fragiles : jeunes enfants, femmes enceintes, personnes âgées ou malades'], ['Appuis', 'Guide de bonnes pratiques d’hygiène du restaurateur et vade-mecum d’inspection de la Direction générale de l’alimentation'], ['À revoir', 'Chaque année, et dès qu’un plat, un équipement ou une façon de faire change']]);
     d.h2('Trois niveaux de vigilance'); d.table({ size: 9.5, cols: [{ w: .24, bold: true }, { w: .76 }], plain: true, rows: ['BPH', 'PRPO', 'CCP'].map(k => [{ text: D.NIV[k].l, bold: true, color: k === 'CCP' ? RED : INK }, D.NIV[k].d]) });
-    d.room(Math.ceil(x.etapes.length / 3) * 62 + 66); d.h2('Le trajet de nos produits'); d.text('Toutes les étapes de la maison, de la livraison au client. Un plat n’en traverse qu’une partie : le chapitre suivant montre lesquelles.', { size: 9.5, color: MUT, after: 8 }); diagramme(d, x);
-    d.sec('Notre carte, étape par étape'); d.text('Chaque plat suit son chemin. Les ronds rouges sont les étapes où une erreur ne se rattrape pas.', { after: 4 }); matrice(d, s, x);
+    { const rg = Math.ceil(x.etapes.length / 3); d.room(rg * (rg > 8 ? 58 : 62) + 78); } d.h2('Le trajet de nos produits'); d.text('Toutes les étapes de la maison, de la livraison au client.' + ((s.carte || []).some(c => c && D.PR[c.p]) ? ' Un plat n’en traverse qu’une partie : le chapitre suivant montre lesquelles.' : ''), { size: 9.5, color: MUT, after: 8 }); diagramme(d, x);
+    d.sec('Notre carte, étape par étape'); if ((s.carte || []).some(c => c && D.PR[c.p])) d.text('Chaque plat suit son chemin. Les ronds rouges sont les étapes où une erreur ne se rattrape pas.', { after: 4 }); matrice(d, s, x);
 
     d.part('Analyse des dangers'); d.text('Pour chaque étape : ce qui peut arriver, pourquoi, et comment nous le maîtrisons. Le classement en découle.', { after: 8 });
     d.table({ size: 8.3, py: 4, cols: [{ w: .165, label: 'Étape', bold: true }, { w: .245, label: 'Danger' }, { w: .215, label: 'Cause probable' }, { w: .245, label: 'Maîtrise principale' }, { w: .13, label: 'Classement' }], rows: x.etapes.flatMap(e => { const m = D.MAITRISE[e.id] || x.liste(e.mesures); return e.dangers.map((g, i) => [i ? '' : e.court, `${g[0]} : ${low(g[1])}`, g[2], m[Math.min(i, m.length - 1)], i ? '' : { text: D.NIV[e.niv].l, bold: true, color: e.niv === 'CCP' ? RED : e.niv === 'PRPO' ? INK : MUT }]); }) });
@@ -249,7 +249,7 @@
     d.text('Source : ' + D.SRC.it55.t + '.', { size: 8.5, color: MUT }); });
 
     d.bloc(() => { d.sec('Engagement et signatures');
-    d.text(`Je, ${nz(s.resp, '..............................................')}, responsable de ce plan, m’engage à l’appliquer, à le faire connaître à l’équipe et à le tenir à jour.`, { after: 10 });
+    d.text(`Je soussigné(e), ${nz(s.resp, '..............................................')}, responsable de ce plan, m’engage à l’appliquer, à le faire connaître à l’équipe et à le tenir à jour.`, { after: 10 });
     d.signatures([{ title: 'Le responsable du plan', sub: 'Date et signature' }, { title: 'L’exploitant, si c’est une autre personne', sub: 'Date et signature' }], 88);
     d.h3('Suivi des mises à jour'); d.table({ size: 9, grid: true, cols: [{ w: .2, label: 'Date' }, { w: .55, label: 'Ce qui a changé' }, { w: .25, label: 'Signature' }], minH: 21, rows: [[dfr(s.date), 'Première version de ce document', ''], ['', '', ''], ['', '', ''], ['', '', '']] }); });
 

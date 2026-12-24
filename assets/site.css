@@ -4,7 +4,7 @@
 --bon:"Martian Mono",ui-monospace,Consolas,monospace;--large:1240px;--bord:clamp(18px,4.5vw,56px);--air:clamp(64px,9vw,128px);
 --carreaux:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='72'%3E%3Cpath fill='%23DDE2E3' d='M0 0h128v72H0z'/%3E%3Cpath fill='%23fff' d='M1.500 1.500h61v33h-61zM65.500 1.500h61v33h-61zM0 37.500h30.500v33H0zM33.500 37.500h61v33h-61zM97.500 37.500H128v33H97.500z'/%3E%3C/svg%3E");
 --metal:linear-gradient(180deg,#fff 0,#fff 3px,#E6EAEC 4px,#D2D9DC 52%,#BAC3C7 calc(100% - 7px),#7E898E calc(100% - 6px),#7E898E 100%)}
-html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;scroll-padding:96px 0 92px;-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--encre);font:400 1.0625rem/1.6 var(--k-font);overflow-x:clip}
 h1,h2,h3{font-family:var(--k-head);font-stretch:72%;font-weight:800;line-height:1.02;letter-spacing:-.005em;margin:0;text-wrap:balance}
 h1{font-size:clamp(2.45rem,1.35rem + 4.7vw,5rem);line-height:.96}h2{font-size:clamp(2rem,1.25rem + 2.9vw,3.4rem)}h3{font-size:clamp(1.3rem,1.15rem + .6vw,1.6rem);line-height:1.1;font-weight:750}
