@@ -8,7 +8,8 @@ const nb = h => h.replace(/>[^<]+/g, t => t.replace(/ ([:;!?»%€])/g, '\u00a0$
   .replace(/(\d) (\d{3})\b/g, '$1\u00a0$2').replace(/(\d) (°C|heures?|jours?|minutes?|mois|ans|kg|km|cm|m3|ml|litres?|pages?|euros?|000)\b/g, '$1\u00a0$2')).replace(/(\d)\.(\d)00(?=r?em|s\b|deg|vw|dvh|px)/g, '$1.$2');
 const guides = (await import('./guides.mjs')).default(s);
 const n = D.METIERS.map(m => { const x = D.applique(D.vide(), m.id); x.date = '2026-12-24'; return D.document(x).finish().pages.length; }), pagesPdf = [Math.min(...n), Math.max(...n)];
-const pages = (await import('./pages.mjs')).default({ D, ICO: c.ICO, s, guides, pagesPdf });
+const c0 = D.applique(D.vide(), 'brasserie'); c0.resp = 'Vous'; const couverture = D.document(c0).svg(0).replace(/ role="img" aria-label="[^"]*"/, '').replace(/ xml:space="preserve"/g, '');
+const pages = (await import('./pages.mjs')).default({ D, ICO: c.ICO, s, guides, pagesPdf, couverture });
 const nav = [['exemple.html', 'Exemple'], ['outils.html', 'Outils gratuits'], ['guides.html', 'Guides'], ['index.html#prix', 'Prix'], ['aide.html', 'Aide']];
 const esc = x => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 for (const p of pages) p.h = p.h.replace(/<div class="scroll">/g, '<div class="scroll" tabindex="0" role="region" aria-label="Tableau, défile sur le côté si besoin">').replace(/<h([123])([^>]*)>([^<]*)<\/h\1>/g, (_, n, a, t) => /data-split/.test(a) ? _ : `<h${n}${a}>${t.replace(/(\S+-(?:ils?|vous|t-il))(?=[\s?])/g, '<span class="nw">$1</span>')}</h${n}>`);
