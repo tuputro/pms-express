@@ -81,7 +81,7 @@ html:not(.js) .rail{height:auto;position:static}html:not(.js) .rail .dans{flex-w
 
 /* la recette au défilement */
 .recette{position:relative;background:#fff}.js .recette{height:560vh}
-.recette-in{position:relative;overflow:clip}.js .recette-in{position:sticky;top:62px;height:calc(100dvh - 62px);display:grid;align-items:center}
+.recette-in{position:relative;overflow:clip}.js .recette-in{position:sticky;top:62px;height:calc(100dvh - 62px);display:grid;align-items:safe center}
 .recette .dans{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"t b" "s b";gap:1.4rem clamp(1.6rem,4vw,4rem);width:100%;align-items:center}
 .recette h2{grid-area:t}.fenetre{grid-area:s;position:relative;overflow:hidden;border-radius:4px;aspect-ratio:480/400;max-height:calc(100dvh - 62px - 13rem);width:100%;box-shadow:inset 0 0 0 2px var(--acier)}
 .bande{height:100%;width:600%;will-change:transform}.bande .cuisine{width:100%;height:100%;max-width:none}
@@ -91,7 +91,8 @@ html:not(.js) .plat [data-etat="5"]{opacity:1}
 .js .ticket li{opacity:.16;transition:opacity .4s}.js .ticket li>*{clip-path:inset(0 100% 0 0);transition:clip-path .6s steps(18,end)}.js .ticket li.on{opacity:1}.js .ticket li.on>*{clip-path:inset(0 -2px 0 0)}
 .avance{position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--joint)}.avance i{display:block;height:100%;background:var(--tomate);transform-origin:0 50%;transform:scaleX(0)}html:not(.js) .avance{display:none}
 @media(max-width:920px){.recette .dans{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "s" "b";gap:.9rem;align-content:center}.recette h2{font-size:clamp(1.45rem,6vw,2.200rem);max-width:none}.fenetre{aspect-ratio:480/340;max-height:33dvh}.js .ticket li:not(.ici) span:not(.tag){display:none}.ticket{padding:.8rem 1rem .6rem;border-top-width:6px}.ticket li{padding:.42rem 0}.ticket li b{font-size:.9375rem}.ticket li span:not(.tag){font-size:.9375rem;line-height:1.35}.ticket-t{font-size:.9375rem}.js .recette{height:460vh}}
-@media(max-height:720px) and (max-width:920px){.recette h2{font-size:1.32rem}.recette .dans{gap:.6rem}.fenetre{max-height:25dvh}.ticket{padding:.6rem .9rem .3rem}.ticket-t{font-size:.875rem}.ticket li{padding:.26rem 0}.ticket li b{font-size:.875rem}}
+@media(max-width:380px){.recette h2{font-size:1.3rem}}
+@media(max-height:790px) and (max-width:920px){.recette h2{font-size:1.3rem}.recette .dans{gap:.6rem}.fenetre{max-height:25dvh}.ticket{padding:.6rem .9rem .3rem}.ticket-t{font-size:.875rem}.ticket li{padding:.26rem 0}.ticket li b{font-size:.875rem}}
 @media(prefers-reduced-motion:reduce){.js .recette{height:auto;padding-block:var(--air)}.js .recette-in{position:static;height:auto}.js .ticket li,.js .ticket li>*{opacity:1;clip-path:none}.js .ticket li:not(.ici) span:not(.tag){display:block}.avance{display:none}.plat [data-etat="5"]{opacity:1}}
 
 /* pages accrochées */
@@ -175,3 +176,4 @@ html:not(.js) .quiz-b{display:none}
 
 @media(max-width:900px){.fiche-ordre>div:nth-child(2){order:-1}}@media(min-width:901px){.fiche-ordre>div:nth-child(2){position:sticky;top:96px}.seconde{display:none}}
 html:not(.js) :is(.pages,.barre,.pause-anim,.bascule,.outil-l,#specimen,#fiche-vue,[data-fiche]){display:none}html:not(.js) .recette{padding-block:var(--air)}
+@media(min-width:921px) and (max-height:760px){.recette h2{font-size:2.3rem}.recette .dans{gap:1rem clamp(1.6rem,4vw,4rem)}.fenetre{max-height:calc(100dvh - 62px - 9.5rem)}.ticket{padding:1rem 1.2rem .9rem}.ticket li{padding:.42rem 0}.ticket li span:not(.tag){font-size:.9375rem;line-height:1.35}}
