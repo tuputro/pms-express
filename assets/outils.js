@@ -38,7 +38,7 @@
     const nom = h('input', { id: 'f-nom', maxlength: 70, autocomplete: 'organization', placeholder: 'La Table du Marché', oninput: e => st.set('enseigne', e.target.value) }); nom.value = st.s.enseigne || ''; const app = h('div.k-wizard');
     form.replaceChildren(h('div.champ', h('label', { for: 'f-nom' }, 'Nom de votre établissement'), nom), app);
     K.bornes(app, () => st.s.froids || (st.s.froids = []), l => st.set('froids', l)); const make = () => D.ficheSeule(st.s, 'temperatures'); const vue = K.preview({ el: $('#fiche-vue'), make, store: st }); $('#fiche-vue .k-sheet').style.setProperty('aspect-ratio', '842/595');
-    const b = $('#fiche-pdf'); b.addEventListener('click', async () => { b.disabled = true; if (await K.download(await make().blob(), 'releve-de-temperatures.pdf')) K.toast('Fiche téléchargée'); b.disabled = false; });
+    K.$$('[data-fiche]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; if (await K.download(await make().blob(), 'releve-de-temperatures.pdf')) K.toast('Fiche téléchargée'); b.disabled = false; }));
   }
 
   /* ---------- refroidissement ---------- */

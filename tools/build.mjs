@@ -4,12 +4,14 @@ const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); proc
 const c = { console, TextEncoder }; c.window = c; vm.createContext(c); for (const f of ['config.js', 'kit/pdf.js', 'assets/icones.js', 'assets/data.js', 'assets/doc.js', 'assets/fiches.js']) vm.runInContext(fs.readFileSync(f, 'utf8'), c, { filename: f });
 const D = c.PMS; D.OFFRES = c.CONFIG.offres;
 const s = (k, t) => `<a href="${D.SRC[k].u}">${t}</a>`;
-const nb = h => h.replace(/>[^<]+/g, t => t.replace(/ ([:;!?»%€])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/(\d) (°C|heures?|jours?|minutes?|mois|ans|kg|km|cm|m3|ml|litres?|pages?|euros?|000)\b/g, '$1\u00a0$2')).replace(/(\d)\.(\d)00(?=r?em|s\b|deg|vw|dvh|px)/g, '$1.$2');
+const nb = h => h.replace(/>[^<]+/g, t => t.replace(/ ([:;!?»%€])/g, '\u00a0$1').replace(/« /g, '«\u00a0')
+  .replace(/(\d) (\d{3})\b/g, '$1\u00a0$2').replace(/(\d) (°C|heures?|jours?|minutes?|mois|ans|kg|km|cm|m3|ml|litres?|pages?|euros?|000)\b/g, '$1\u00a0$2')).replace(/(\d)\.(\d)00(?=r?em|s\b|deg|vw|dvh|px)/g, '$1.$2');
 const guides = (await import('./guides.mjs')).default(s);
 const n = D.METIERS.map(m => { const x = D.applique(D.vide(), m.id); x.date = '2026-12-24'; return D.document(x).finish().pages.length; }), pagesPdf = [Math.min(...n), Math.max(...n)];
 const pages = (await import('./pages.mjs')).default({ D, ICO: c.ICO, s, guides, pagesPdf });
 const nav = [['exemple.html', 'Exemple'], ['outils.html', 'Outils gratuits'], ['guides.html', 'Guides'], ['index.html#prix', 'Prix'], ['aide.html', 'Aide']];
 const esc = x => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+for (const p of pages) p.h = p.h.replace(/<div class="scroll">/g, '<div class="scroll" tabindex="0" role="region" aria-label="Tableau, défile sur le côté si besoin">').replace(/<h([123])([^>]*)>([^<]*)<\/h\1>/g, (_, n, a, t) => /data-split/.test(a) ? _ : `<h${n}${a}>${t.replace(/(\S+-(?:ils?|vous|t-il))(?=[\s?])/g, '<span class="nw">$1</span>')}</h${n}>`);
 const page = p => `<!doctype html>
 <html lang="fr">
 <head>
