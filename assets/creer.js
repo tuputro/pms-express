@@ -8,6 +8,23 @@
   const nomFichier = () => 'PMS-' + (D.nomde(st.s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'mon-etablissement');
   const metier = () => D.M[st.s.metier];
 
+  /* longue liste de choix : d'abord ceux du métier et ceux déjà cochés, le reste derrière un bouton */
+  const plus = {}, liste = (s, f, cle) => {
+    const pre = new Set(((D.M[s.metier] || {})[cle] || []).concat(s[f.k] || [])), A = f.opts.filter(o => pre.has(o.v)), B = f.opts.filter(o => !pre.has(o.v)); if (A.length < 3 || B.length < 4) return [f];
+    return [Object.assign({}, f, { opts: A.concat(B) }), { t: 'custom', render: el => {
+      const b = h('button.k-add', { type: 'button', onclick: () => { plus[f.k] = !plus[f.k]; maj(true); } });
+      const maj = clic => { const on = !!plus[f.k], L = $$('.k-opt', el.closest('.k-field').previousElementSibling).slice(A.length); L.forEach((l, i) => { l.hidden = !on; if (on && clic && !calm) l.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: i * 14, fill: 'backwards', easing: 'ease-out' }); }); if (on && clic && L[0]) $('input', L[0]).focus({ preventScroll: true }); b.setAttribute('aria-expanded', on); b.textContent = on ? 'Masquer les autres choix' : `+ Voir ${B.length} autres choix`; };
+      b.textContent = `+ Voir ${B.length} autres choix`; el.replaceChildren(b); queueMicrotask(() => maj(false)); } }];
+  };
+  /* les plats : une ligne chacun, un seul ouvert à la fois (même principe que les appareils) */
+  function plats(el, store, ok) {
+    let ouvert = -1; const lit = () => Array.isArray(store.s.carte) ? store.s.carte : (store.s.carte = []), garde = l => { store.set('carte', l); ok(); };
+    const montre = i => { ouvert = i; $$('.borne', el).forEach((b, k) => { const on = k === i, c = $('.borne-c', b); b.classList.toggle('ouverte', on); $('.borne-t', b).setAttribute('aria-expanded', on); if (c.hidden === on) { c.hidden = !on; if (on && !calm) c.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); } }); };
+    const dessine = foc => { const l = lit(); el.replaceChildren(h('div.bornes', l.map((p, i) => { const id = `plat${i}-${Math.random().toString(36).slice(2, 6)}`, nom = h('input', { id: id + 'n', type: 'text', maxlength: 70, autocomplete: 'off', placeholder: 'Blanquette de veau', oninput: e => { p.nom = e.target.value; titre(); garde(l); } }), sel = h('select', { id: id + 'p', onchange: e => { p.p = e.target.value; titre(); garde(l); } }, D.PROCEDES.map(o => h('option', { value: o.v }, o.label))), a = h('span.nom'), b = h('small'), titre = () => { a.textContent = (p.nom || '').trim() || `Plat ${i + 1}`; b.textContent = (D.PR[p.p] || D.PROCEDES[1]).label; }; nom.value = p.nom || ''; sel.value = D.PR[p.p] ? p.p : (p.p = 'minute'); titre();
+      return h('div.borne', h('button.borne-t.sans', { type: 'button', id: id + 'b', 'aria-expanded': 'false', 'aria-controls': id + 'z', onclick: () => montre(ouvert === i ? -1 : i) }, h('span', a, b)), h('div.borne-c', { id: id + 'z', role: 'group', 'aria-labelledby': id + 'b', hidden: true }, h('div.deux.large', h('div', h('label.k-label', { for: id + 'n' }, 'Nom'), nom), h('div', h('label.k-label', { for: id + 'p' }, 'Comment est-il fait ?'), sel)), h('button.k-del', { type: 'button', 'aria-label': `Supprimer ${p.nom || 'ce plat'}`, onclick: () => { l.splice(i, 1); ouvert = -1; dessine(); garde(l); const n = $$('.borne-t', el)[Math.min(i, l.length - 1)] || $('.k-add', el); n && n.focus(); } }, 'Supprimer ce plat'))); })), h('button.k-add', { type: 'button', style: 'margin-top:1rem', hidden: l.length >= 24, onclick: () => { l.push({ nom: '', p: 'minute' }); dessine(true); garde(l); } }, '+ Ajouter un plat'));
+      if (foc) { montre(l.length - 1); $('input', $$('.borne', el).pop()).focus(); } };
+    dessine();
+  }
   const steps = [
     { id: 'metier', title: 'Quel est votre métier ?', short: 'Métier', page: /./, intro: 'Le plus proche suffit. Nous préremplissons la suite, vous corrigerez.', fields: [{ k: 'metier', t: 'cards', label: 'Métier', req: 1, auto1: 1, opts: D.METIERS.map(m => ({ v: m.id, label: m.label, desc: m.d, icon: ICO[m.id] })) }] },
     { id: 'etab', title: 'Votre établissement', short: 'Établissement', page: /L’établissement/, intro: 'Ces informations figurent sur la couverture et sur les fiches.', fields: [
@@ -17,20 +34,20 @@
       { k: 'resp', label: 'Qui sera responsable de ce plan ?', help: 'La personne qui tient les fiches et répond à l’inspecteur. Souvent le patron.', req: 1, maxlength: 70, auto: 'name', reqMsg: 'Indiquez un nom, même le vôtre.' },
       { k: 'nb', t: 'number', label: 'Personnes qui touchent aux aliments', min: 1, max: 500, half: 1, req: 1, help: 'Vous compris', validate: v => v < 1 || v > 500 || v % 1 ? 'Écrivez un nombre entier, 1 au moins.' : '' }, { k: 'couverts', t: 'number', label: 'Clients par jour, environ', min: 1, max: 20000, half: 1, help: 'Un ordre de grandeur', validate: v => v < 1 ? 'Écrivez un nombre positif.' : '' },
       { k: 'jours', t: 'chips', label: 'Jours d’ouverture', opts: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'] }] },
-    { id: 'vente', title: 'Ce que vous vendez, et comment', short: 'Produits', page: /Températures de conservation/, intro: () => metier() ? `Déjà coché pour ${metier().un}. Ajoutez, retirez.` : '', fields: [
+    { id: 'vente', title: 'Ce que vous vendez, et comment', short: 'Produits', page: /Températures de conservation/, intro: () => metier() ? `Déjà coché pour ${metier().un}. Ajoutez, retirez.` : '', fields: s => [
       { k: 'modes', t: 'chips', label: 'Comment vos clients sont-ils servis ?', req: 1, opts: O(D.MODES) },
       { t: 'info', when: s => (s.modes || []).includes('pros'), body: () => [h('p', h('strong', 'Vente à des professionnels : '), 'pour les produits d’origine animale, un agrément sanitaire ou une dérogation peut être nécessaire. ', h('a', { href: 'agrement.html', target: '_blank', rel: 'noopener' }, 'Vérifier ma situation (nouvel onglet)'))] },
       { t: 'info', when: s => (s.modes || []).includes('collectif'), body: 'Pour des enfants, des patients ou des personnes âgées, les délais de refroidissement et de réchauffage deviennent obligatoires et il faut garder des plats témoins. Le document s’adapte.' },
-      { k: 'prod', t: 'chips', label: 'Quels produits entrent dans votre cuisine ?', req: 1, opts: O(D.PRODUITS) }] },
-    { id: 'gestes', title: 'Votre façon de cuisiner', short: 'Cuisine', page: /étape par étape/, intro: 'C’est ici que se joue l’étude HACCP. Chaque case ouvre les bonnes étapes.', fields: [
-      { k: 'tech', t: 'multi', label: 'Ce que vous faites sur place', req: 1, reqMsg: 'Cochez au moins une façon de faire. Vous revendez tout tel quel ? Cochez « J’expose en vitrine ».', opts: O(D.TECH, x => ({ v: x.id, label: x.label, desc: x.d })) },
-      { k: 'carte', t: 'rows', label: 'Vos plats ou produits principaux', help: 'Cinq à dix suffisent : un par façon de faire. Remplacez nos exemples par les vôtres.', add: 'Ajouter un plat', max: 24, title: (r, i) => `Plat ${i + 1}`, newRow: { nom: '', p: 'minute' }, cols: [{ k: 'nom', label: 'Nom', half: 1, maxlength: 70, ph: 'Blanquette de veau' }, { k: 'p', t: 'select', half: 1, label: 'Comment est-il fait ?', opts: D.PROCEDES.map(p => ({ v: p.v, label: p.label })) }] },
+      ...liste(s, { k: 'prod', t: 'chips', label: 'Quels produits entrent dans votre cuisine ?', req: 1, opts: O(D.PRODUITS) }, 'prod')] },
+    { id: 'gestes', title: 'Votre façon de cuisiner', short: 'Cuisine', page: /étape par étape/, intro: 'C’est ici que se joue l’étude HACCP. Chaque case ouvre les bonnes étapes.', fields: s => [
+      ...liste(s, { k: 'tech', t: 'multi', label: 'Ce que vous faites sur place', req: 1, reqMsg: 'Cochez au moins une façon de faire. Vous revendez tout tel quel ? Cochez « J’expose en vitrine ».', opts: O(D.TECH, x => ({ v: x.id, label: x.label, desc: x.d })) }, 'tech'),
+      { t: 'custom', label: 'Vos plats ou produits principaux', help: 'Cinq à dix suffisent : un par façon de faire. Touchez nos exemples pour les remplacer par les vôtres.', render: (el, store, ok) => plats(el, store, ok) },
       { k: 'duree', t: 'select', label: 'Combien de temps gardez-vous un plat cuisiné maison ?', help: 'Au-delà de 3 jours après la fabrication, il faut une étude de laboratoire.', opts: [{ v: '1', label: '1 jour après la fabrication' }, { v: '2', label: '2 jours après la fabrication' }, { v: '3', label: '3 jours après la fabrication' }], when: s => tech(s).has('avance') }] },
-    { id: 'froid', title: 'Vos appareils', short: 'Appareils', page: /Relevé de températures/, intro: 'Chaque appareil aura sa colonne sur la fiche de relevé. Touchez-en un pour changer son nom ou son contenu : la limite se calcule toute seule.', fields: [
+    { id: 'froid', title: 'Vos appareils', short: 'Appareils', page: /Relevé de températures/, intro: 'Chaque appareil aura sa colonne sur la fiche de relevé. Touchez-en un pour changer son nom ou son contenu : la limite se calcule toute seule.', fields: s => [
       { k: 'froids', t: 'custom', label: 'Froid et maintien au chaud', render: (el, store, ok) => K.bornes(el, () => store.s.froids || (store.s.froids = []), l => { store.set('froids', l); ok(); }, { produits: () => store.s.prod || [] }) },
-      { k: 'eq', t: 'chips', label: 'Autre matériel', opts: O(D.EQUIP) }] },
-    { id: 'net', title: 'Nettoyage, nuisibles, déchets', short: 'Nettoyage', page: /Plan de nettoyage/, intro: 'Le plan de nettoyage et la fiche de la semaine viennent de ces réponses.', fields: [
-      { k: 'zones', t: 'chips', label: 'Vos zones', req: 1, opts: O(D.ZONES) },
+      ...liste(s, { k: 'eq', t: 'chips', label: 'Autre matériel', opts: O(D.EQUIP) }, 'eq')] },
+    { id: 'net', title: 'Nettoyage, nuisibles, déchets', short: 'Nettoyage', page: /Plan de nettoyage/, intro: 'Le plan de nettoyage et la fiche de la semaine viennent de ces réponses.', fields: s => [
+      ...liste(s, { k: 'zones', t: 'chips', label: 'Vos zones', req: 1, opts: O(D.ZONES) }, 'zones'),
       { k: 'nett', t: 'rows', label: 'Vos produits d’entretien', help: 'Recopiez l’étiquette du bidon. Vous pouvez aussi remplir cette partie plus tard.', add: 'Ajouter un produit', max: 8, title: (r, i) => r.nom || `Produit ${i + 1}`, cols: [{ k: 'nom', label: 'Nom', half: 1, maxlength: 70 }, { k: 'usage', label: 'Pour quoi faire', half: 1, maxlength: 80, ph: 'Plans de travail' }, { k: 'dose', label: 'Dosage', half: 1, maxlength: 40, ph: '2 %' }, { k: 'temps', label: 'Temps d’action', half: 1, maxlength: 40, ph: '5 minutes' }] },
       { k: 'nuis', t: 'select', label: 'Qui s’occupe des souris et des insectes ?', half: 1, opts: [{ v: 'interne', label: 'Nous surveillons nous-mêmes' }, { v: 'contrat', label: 'Une entreprise, sous contrat' }] },
       { k: 'eau', t: 'select', label: 'D’où vient l’eau ?', half: 1, opts: [{ v: 'reseau', label: 'Réseau public' }, { v: 'reservoir', label: 'Réservoir (camion, stand)' }, { v: 'puits', label: 'Puits ou forage' }] },
@@ -79,7 +96,7 @@
 
   /* ---------- questionnaire ---------- */
   let wz, dernier = st.s.metier;
-  function lance() { wz = K.wizard({ el: $('#questions'), store: st, steps, autoNext: true, finishLabel: 'Terminer mon plan', onFinish: envoi, onStep: (i, s) => { K.ls.set('pms-express-etape', i); setTimeout(() => i ? vise(s.page) : pv.goto(0), 260); } }); }
+  function lance() { wz = K.wizard({ el: $('#questions'), store: st, steps, autoNext: true, finishLabel: 'Terminer', onFinish: envoi, onStep: (i, s) => { K.ls.set('pms-express-etape', i); setTimeout(() => i ? vise(s.page) : pv.goto(0), 260); } }); }
   const applique = id => { D.applique(st.s, id); dernier = id; st.touch(); };
   st.on((s, p) => {
     if (p === 'metier' && s.metier && s.metier !== dernier) { applique(s.metier); K.toast(`Réponses préparées pour ${D.M[s.metier].un}`); }
