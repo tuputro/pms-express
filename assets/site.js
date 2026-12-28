@@ -2,10 +2,8 @@
 (function () {
   'use strict';
   const { $, $$, calm } = K;
-  /* accordéons : fermeture animée, un seul ouvert à la fois par liste */
+  /* accordéons : un seul ouvert à la fois par liste (ouverture et fermeture : kit.css) */
   $$('.faq details').forEach(d => {
-    const s = $('summary', d), b = $('summary + div', d);
-    s.addEventListener('click', e => { if (!d.open || calm || !b.animate) return; e.preventDefault(); const a = b.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 160, easing: 'ease-in' }); a.onfinish = () => { d.open = false; }; });
     d.addEventListener('toggle', () => { if (d.open) $$('details[open]', d.parentElement).forEach(o => { if (o !== d) o.open = false; }); });
   });
   /* bouton d'envoi : état de chargement pendant le changement de page */

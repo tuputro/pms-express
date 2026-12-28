@@ -27,7 +27,7 @@ const page = p => `<!doctype html>
 <meta property="og:image" content="assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="PMS Express, plan de maîtrise sanitaire en ligne"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/fonts/fonts.css"><link rel="stylesheet" href="kit/kit.css"><link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/fonts/fonts.css"><script src="kit/avant.js"></script><link rel="stylesheet" href="kit/kit.css"><link rel="stylesheet" href="assets/site.css">
 ${(p.ld || []).map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
 <body${p.prive ? ' data-prive' : ''}>
